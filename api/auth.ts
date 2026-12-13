@@ -397,13 +397,13 @@ export function readBody(req: any): Promise<any> {
 }
 
 // ---- Passwords (PBKDF2-SHA256 via WebCrypto, per-user salt, constant-time compare) ----
-// Format: pbkdf2$<saltHex>$<hashHex>$100000. No live passwords exist yet
+// Format: pbkdf2$<saltHex>$<hashHex>$600000. No live passwords exist yet
 // (locora_users table is new in this fix), so no scrypt migration is needed.
 export async function hashPassword(password: string): Promise<string> {
   const salt = bytesToHex(randomBytes(16));
   const key = await (globalThis as any).crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await (globalThis as any).crypto.subtle.deriveBits({ name: "PBKDF2", salt: hexToBytes(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
-  return `pbkdf2$${salt}$${bytesToHex(new Uint8Array(bits))}$100000`;
+  const bits = await (globalThis as any).crypto.subtle.deriveBits({ name: "PBKDF2", salt: hexToBytes(salt), iterations: 600000, hash: "SHA-256" }, key, 256);
+  return `pbkdf2$${salt}$${bytesToHex(new Uint8Array(bits))}$600000`;
 }
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   try {
@@ -657,7 +657,7 @@ async function handleLogin(req: any, res: any): Promise<void> {
     if (isAdmin(email)) { sendJson(res, 401, { message: "Invalid credentials" }); return; }
     const userRow = await loadUserByEmail(email);
     // Dummy verify for unknown / Google accounts, to keep timing similar.
-    const stored = userRow && userRow.data?.authProvider === "local" ? userRow.data.passwordHash : "pbkdf2$75097d9373b5f84d30d42a1dcc82968d$0f9079f7eace8a2aa8760f5104ac26180ba137b6064a8ab1615fafd6993a49bf$100000";
+    const stored = userRow && userRow.data?.authProvider === "local" ? userRow.data.passwordHash : "pbkdf2$75097d9373b5f84d30d42a1dcc82968d$0f9079f7eace8a2aa8760f5104ac26180ba137b6064a8ab1615fafd6993a49bf$600000";
     if (!userRow || userRow.data?.authProvider !== "local" || !(await verifyPassword(password, stored))) {
       sendJson(res, 401, { message: "Invalid credentials" });
       return;
@@ -675,6 +675,12 @@ async function handleLogin(req: any, res: any): Promise<void> {
         code: "email_not_verified", email, needsVerification: true,
       });
       return;
+    }
+    // Rehash-on-login: upgrade old PBKDF2 hashes (<600k iterations).
+    if ((parseInt(String(stored).split("$")[3], 10) || 0) < 600000) {
+      try { await fetchJson(`${supabaseBase()}/rest/v1/locora_users?id=eq.${encodeURIComponent(userRow.id)}`, {
+        method: "PATCH", headers: supabaseHeaders(), body: JSON.stringify({ data: { ...d, passwordHash: await hashPassword(password) } }),
+      }); } catch {}
     }
     const role = isAdmin(email) ? "admin" : (d.role || "attendee");
     const jwt = await signSession(email, role, "local", typeof d.sessionVersion === "number" ? d.sessionVersion : 0);
@@ -697,10 +703,9 @@ async function handleSignup(req: any, res: any): Promise<void> {
     const password = String(body.password || "");
     if (!isEmail(email)) { sendJson(res, 400, { message: "A valid email is required" }); return; }
     // L6 (audit #4, user-authorised 2026-11-06): NEW sign-ups need a
-    // password of at least 8 characters (was 6). Existing users are
-    // unaffected — no migration, no forced resets; their stored hashes
-    // keep working as-is. Reset-confirm keeps its own 6 minimum.
-    if (password.length < 8 || password.length > 128) { sendJson(res, 400, { message: "Password must be at least 8 characters" }); return; }
+    // password of at least 12 characters. Existing users are unaffected
+    // — no forced resets; stored hashes keep working, upgraded on login.
+    if (password.length < 12 || password.length > 128) { sendJson(res, 400, { message: "Password must be at least 12 characters" }); return; }
     if (isAdmin(email)) { sendJson(res, 403, { message: "Admin accounts sign in with Google, not with a local password." }); return; }
     const rl = await checkRateLimit(`signup:ip:${getClientIp(req)}`, 20, 60 * 60 * 1000);
     // Per-email limit too: the old per-IP-only limit was bypassable by
@@ -857,7 +862,7 @@ async function handleReset(req: any, res: any): Promise<void> {
     if (action === "confirm") {
       const token = String(body.token || "");
       const newPassword = String(body.newPassword || "");
-      if (!token || newPassword.length < 6 || newPassword.length > 128) { sendJson(res, 400, { message: "A valid reset token and a password of at least 6 characters are required" }); return; }
+      if (!token || newPassword.length < 12 || newPassword.length > 128) { sendJson(res, 400, { message: "A valid reset token and a password of at least 12 characters are required" }); return; }
       const rl = await checkRateLimit(`reset:confirm:ip:${getClientIp(req)}`, 20, 60 * 60 * 1000);
       // H2 (audit #4): fail CLOSED — reset confirm is an auth
       // mutation; without the table there is no cap on token

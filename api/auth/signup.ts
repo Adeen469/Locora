@@ -221,13 +221,13 @@ export function readBody(req: any): Promise<any> {
 }
 
 // ---- Passwords (PBKDF2-SHA256 via WebCrypto, per-user salt, constant-time compare) ----
-// Format: pbkdf2$<saltHex>$<hashHex>$100000. No live passwords exist yet
+// Format: pbkdf2$<saltHex>$<hashHex>$600000. No live passwords exist yet
 // (locora_users table is new in this fix), so no scrypt migration is needed.
 export async function hashPassword(password: string): Promise<string> {
   const salt = bytesToHex(randomBytes(16));
   const key = await (globalThis as any).crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await (globalThis as any).crypto.subtle.deriveBits({ name: "PBKDF2", salt: hexToBytes(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
-  return `pbkdf2$${salt}$${bytesToHex(new Uint8Array(bits))}$100000`;
+  const bits = await (globalThis as any).crypto.subtle.deriveBits({ name: "PBKDF2", salt: hexToBytes(salt), iterations: 600000, hash: "SHA-256" }, key, 256);
+  return `pbkdf2$${salt}$${bytesToHex(new Uint8Array(bits))}$600000`;
 }
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   try {
@@ -328,7 +328,7 @@ export default async function handler(req: any, res: any): Promise<void> {
     const name = String(body.name || "").trim().slice(0, 100) || "Community Member";
     const password = String(body.password || "");
     if (!isEmail(email)) { sendJson(res, 400, { message: "A valid email is required" }); return; }
-    if (password.length < 6 || password.length > 128) { sendJson(res, 400, { message: "Password must be at least 6 characters" }); return; }
+    if (password.length < 12 || password.length > 128) { sendJson(res, 400, { message: "Password must be at least 12 characters" }); return; }
     if (isAdmin(email)) { sendJson(res, 403, { message: "Admin accounts sign in with Google, not with a local password." }); return; }
     const rl = await checkRateLimit(`signup:ip:${getClientIp(req)}`, 20, 60 * 60 * 1000);
     if (rl.tableMissing) { sendJson(res, 503, { message: "Sign-up is temporarily unavailable — rate limiting is not configured yet. See SECURITY_FIX_SETUP.md." }); return; }

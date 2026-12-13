@@ -221,13 +221,13 @@ export function readBody(req: any): Promise<any> {
 }
 
 // ---- Passwords (PBKDF2-SHA256 via WebCrypto, per-user salt, constant-time compare) ----
-// Format: pbkdf2$<saltHex>$<hashHex>$100000. No live passwords exist yet
+// Format: pbkdf2$<saltHex>$<hashHex>$600000. No live passwords exist yet
 // (locora_users table is new in this fix), so no scrypt migration is needed.
 export async function hashPassword(password: string): Promise<string> {
   const salt = bytesToHex(randomBytes(16));
   const key = await (globalThis as any).crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await (globalThis as any).crypto.subtle.deriveBits({ name: "PBKDF2", salt: hexToBytes(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
-  return `pbkdf2$${salt}$${bytesToHex(new Uint8Array(bits))}$100000`;
+  const bits = await (globalThis as any).crypto.subtle.deriveBits({ name: "PBKDF2", salt: hexToBytes(salt), iterations: 600000, hash: "SHA-256" }, key, 256);
+  return `pbkdf2$${salt}$${bytesToHex(new Uint8Array(bits))}$600000`;
 }
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   try {
@@ -389,7 +389,7 @@ export default async function handler(req: any, res: any): Promise<void> {
     if (action === "confirm") {
       const token = String(body.token || "");
       const newPassword = String(body.newPassword || "");
-      if (!token || newPassword.length < 6 || newPassword.length > 128) { sendJson(res, 400, { message: "A valid reset token and a password of at least 6 characters are required" }); return; }
+      if (!token || newPassword.length < 12 || newPassword.length > 128) { sendJson(res, 400, { message: "A valid reset token and a password of at least 12 characters are required" }); return; }
       const rl = await checkRateLimit(`reset:confirm:ip:${getClientIp(req)}`, 20, 60 * 60 * 1000);
       if (rl.tableMissing) { sendJson(res, 503, { message: "Password reset is temporarily unavailable — rate limiting is not configured yet." }); return; }
       if (!rl.allowed) { sendJson(res, 429, { message: "Too many attempts. Try again later." }, { "Retry-After": String(rl.retryAfter) }); return; }

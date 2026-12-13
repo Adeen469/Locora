@@ -60,6 +60,7 @@ const VerifyEmailPage = lazyPage(() => import('./pages/VerifyEmailPage').then((m
 const LogoutPage = lazyPage(() => import('./pages/LogoutPage').then((m) => ({ default: m.LogoutPage })));
 const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const PrivacyPage = lazyPage(() => import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
+const TermsPage = lazyPage(() => import('./pages/TermsPage').then((m) => ({ default: m.TermsPage })));
 const AdminPage = lazyPage(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const ChatWidget = lazyPage(() => import('./components/ChatWidget').then((m) => ({ default: m.ChatWidget })));
 import { OrganizerGuard } from './components/OrganizerGuard';
@@ -246,6 +247,7 @@ export default function App() {
               <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/logout" element={<LogoutPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
 
               {/* 404 Fallback */}
               <Route path="*" element={<NotFoundPage />} />

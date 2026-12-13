@@ -221,13 +221,13 @@ export function readBody(req: any): Promise<any> {
 }
 
 // ---- Passwords (PBKDF2-SHA256 via WebCrypto, per-user salt, constant-time compare) ----
-// Format: pbkdf2$<saltHex>$<hashHex>$100000. No live passwords exist yet
+// Format: pbkdf2$<saltHex>$<hashHex>$600000. No live passwords exist yet
 // (locora_users table is new in this fix), so no scrypt migration is needed.
 export async function hashPassword(password: string): Promise<string> {
   const salt = bytesToHex(randomBytes(16));
   const key = await (globalThis as any).crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await (globalThis as any).crypto.subtle.deriveBits({ name: "PBKDF2", salt: hexToBytes(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
-  return `pbkdf2$${salt}$${bytesToHex(new Uint8Array(bits))}$100000`;
+  const bits = await (globalThis as any).crypto.subtle.deriveBits({ name: "PBKDF2", salt: hexToBytes(salt), iterations: 600000, hash: "SHA-256" }, key, 256);
+  return `pbkdf2$${salt}$${bytesToHex(new Uint8Array(bits))}$600000`;
 }
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   try {
@@ -342,7 +342,7 @@ export default async function handler(req: any, res: any): Promise<void> {
     if (isAdmin(email)) { sendJson(res, 401, { message: "Invalid credentials" }); return; }
     const userRow = await loadUserByEmail(email);
     // Dummy verify for unknown / Google accounts, to keep timing similar.
-    const stored = userRow && userRow.data?.authProvider === "local" ? userRow.data.passwordHash : "pbkdf2$75097d9373b5f84d30d42a1dcc82968d$0f9079f7eace8a2aa8760f5104ac26180ba137b6064a8ab1615fafd6993a49bf$100000";
+    const stored = userRow && userRow.data?.authProvider === "local" ? userRow.data.passwordHash : "pbkdf2$75097d9373b5f84d30d42a1dcc82968d$0f9079f7eace8a2aa8760f5104ac26180ba137b6064a8ab1615fafd6993a49bf$600000";
     if (!userRow || userRow.data?.authProvider !== "local" || !(await verifyPassword(password, stored))) {
       sendJson(res, 401, { message: "Invalid credentials" });
       return;

@@ -116,7 +116,7 @@ export const authService = {
     // later by an admin approval, never chosen at sign-up.
     // L6 (audit #4, user-authorised 2026-11-06): new sign-ups need at
     // least 8 characters — mirrors the server rule in api/auth.ts.
-    if (!password || password.length < 8) throw new Error('Password must be at least 8 characters');
+    if (!password || password.length < 12) throw new Error('Password must be at least 12 characters');
     if (ADMIN_EMAILS.includes(email.trim().toLowerCase())) {
       throw new Error('Admin accounts must sign in with Google.');
     }

@@ -118,6 +118,10 @@ export function Footer({ flush = false }: { flush?: boolean }) {
               Privacy Policy
             </Link>
             <span aria-hidden="true" className="text-[#C8C4BC]">·</span>
+            <Link to="/terms" className="hover:text-[#1E3F35] transition-colors">
+              Terms
+            </Link>
+            <span aria-hidden="true" className="text-[#C8C4BC]">·</span>
             <span>REST API Ready</span>
             <span aria-hidden="true" className="text-[#C8C4BC]">·</span>
             <span>WCAG 2.2 AA Accessible</span>
